@@ -1,4 +1,6 @@
+"""Classe da comida (maçã) do jogo da Cobra."""
 import random
+
 import pygame
 
 
