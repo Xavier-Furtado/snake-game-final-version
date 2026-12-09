@@ -1,4 +1,6 @@
+"""Classe da cobra: o corpo é uma lista de retângulos (Rect)."""
 from collections import deque
+
 import pygame
 
 
@@ -7,6 +9,10 @@ class Snake:
 
     def __init__(self, game):
         """Inicializar a cobra e definir a posição inicial."""
+
+        # no início de __init__ (ou fora da classe, como constante)
+        self.head_angles = {(1, 0): 0, (-1, 0): 180, (0, -1): 90, (0, 1): -90}
+
         self.screen = game.screen
         self.settings = game.settings
         size = self.settings.cell_size
@@ -16,6 +22,7 @@ class Snake:
         self.head_base = pygame.transform.smoothscale(head_raw, (size, size))
         self.body_image = pygame.transform.smoothscale(body_raw, (size, size))
 
+        # Fila com as próximas viragens (máximo 2), para não "perder" teclas
         self.direction_queue = deque(maxlen=2)
         self.reset()
 
@@ -31,7 +38,7 @@ class Snake:
         return rect
 
     def reset(self):
-        """Colocar a cobra na posição inicial centrada nas células."""
+        """Colocar a cobra na posição inicial, com 3 segmentos."""
         start_col = self.settings.cols // 2
         start_row = self.settings.rows // 2
 
@@ -52,27 +59,27 @@ class Snake:
 
     def change_direction(self, new_dir):
         """Aceitar viragens em fila, mas nunca permitir inverter para trás."""
-        reference_dir = self.direction_queue[-1] if self.direction_queue else self.direction
+        if self.direction_queue:
+            reference_dir = self.direction_queue[-1]
+        else:
+            reference_dir = self.direction
 
-        # Ignorar a mesma direção da referência
         if new_dir == reference_dir:
             return
-        # Ignorar o oposto da referência (última da fila)
         if self._is_opposite(new_dir, reference_dir):
             return
-        # Ignorar o oposto da direção em que a cobra realmente vai
         if self._is_opposite(new_dir, self.direction):
             return
 
         self.direction_queue.append(new_dir)
 
     def update(self):
-        """Avançar a posição lógica da cobra em uma célula."""
+        """Avançar a cobra uma célula. Devolve False se bateu."""
         self.prev_segments = [seg.copy() for seg in self.segments]
 
+        # Aplicar a próxima viragem da fila (se for válida)
         while self.direction_queue:
             candidate = self.direction_queue.popleft()
-            # Garante que nunca vira 180° diretamente contra a direção atual
             if not self._is_opposite(self.direction, candidate):
                 self.direction = candidate
                 break
@@ -85,6 +92,7 @@ class Snake:
         new_col = current_col + self.direction[0]
         new_row = current_row + self.direction[1]
 
+        # Colisão com a parede
         if (
             new_col < 0
             or new_col >= self.settings.cols
@@ -95,7 +103,12 @@ class Snake:
 
         new_head = self.cell_to_rect(new_col, new_row)
 
-        body_to_check = self.segments if self.grow_pending else self.segments[:-1]
+        # Colisão com o próprio corpo (a cauda sai do sítio, a não ser
+        # que a cobra esteja a crescer)
+        if self.grow_pending:
+            body_to_check = self.segments
+        else:
+            body_to_check = self.segments[:-1]
         if any(new_head.colliderect(seg) for seg in body_to_check):
             return False
 
@@ -103,8 +116,7 @@ class Snake:
 
         if self.grow_pending:
             self.grow_pending = False
-            if len(self.prev_segments) < len(self.segments):
-                self.prev_segments.append(self.prev_segments[-1].copy())
+            self.prev_segments.append(self.prev_segments[-1].copy())
         else:
             self.segments.pop()
 
@@ -116,24 +128,19 @@ class Snake:
 
     def _get_rotated_head(self):
         """Rodar a imagem da cabeça conforme a direção atual."""
-        dx, dy = self.direction
-        if (dx, dy) == (1, 0):
-            return self.head_base
-        if (dx, dy) == (-1, 0):
-            return pygame.transform.rotate(self.head_base, 180)
-        if (dx, dy) == (0, -1):
-            return pygame.transform.rotate(self.head_base, 90)
-        if (dx, dy) == (0, 1):
-            return pygame.transform.rotate(self.head_base, -90)
-        return self.head_base
+        angle = self.head_angles[self.direction]
+        return pygame.transform.rotate(self.head_base, angle)
 
     def blitme(self, progress=1.0):
-        """Desenhar a cobra interpolada suavemente entre o passo anterior e o atual."""
+        """Desenhar a cobra, interpolada entre o passo anterior e o atual."""
         progress = max(0.0, min(1.0, progress))
         head_img = self._get_rotated_head()
 
         for i, curr in enumerate(self.segments):
-            prev = self.prev_segments[i] if i < len(self.prev_segments) else curr
+            if i < len(self.prev_segments):
+                prev = self.prev_segments[i]
+            else:
+                prev = curr
             interp_x = prev.centerx + (curr.centerx - prev.centerx) * progress
             interp_y = prev.centery + (curr.centery - prev.centery) * progress
 
