@@ -29,7 +29,10 @@ class SnakeGame:
         )
         pygame.display.set_caption("Jogo da Cobra")
 
-        self.background = self._build_background()
+        img = pygame.image.load(self.settings.screen_background_img).convert()
+        self.background = pygame.transform.smoothscale(
+            img, (self.settings.screen_width, self.settings.screen_height)
+        )
 
         self.clock = pygame.time.Clock()
         self.font = pygame.font.SysFont(None, 36)
@@ -44,20 +47,6 @@ class SnakeGame:
         self.game_over = False
         self.step_delay = self.settings.step_delay_start
         self.last_step = pygame.time.get_ticks()
-
-    def _build_background(self):
-        """Montar o fundo: moldura verde-escura + tabuleiro 18x12."""
-        st = self.settings
-        img = pygame.image.load(st.screen_background_img).convert()
-
-        background = pygame.Surface((st.screen_width, st.screen_height))
-        background.fill(img.get_at((5, 5)))  # cor da moldura da imagem
-
-        board = img.subsurface(pygame.Rect(st.board_img_crop)).copy()
-        board = pygame.transform.smoothscale(
-            board, (st.board_width, st.board_height))
-        background.blit(board, (st.board_x, st.board_y))
-        return background
 
     def run_game(self):
         """Ciclo principal: eventos, atualização e desenho (60 FPS)."""
